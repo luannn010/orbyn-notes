@@ -822,18 +822,60 @@ export function EditorFormatting({
           )?.label ?? "Text");
   const toolbarRef = useRef<HTMLDivElement>(null);
   const rovingStop = useRef<HTMLElement | null>(null);
-  const toolbarButtons = () =>
+  const allToolbarButtons = () =>
     Array.from(
       toolbarRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [],
-    ).filter((button) => !button.disabled);
-  useEffect(() => {
+    );
+  const toolbarButtons = () =>
+    allToolbarButtons().filter((button) => {
+      if (button.disabled) return false;
+      for (
+        let element: HTMLElement | null = button;
+        element;
+        element = element.parentElement
+      ) {
+        const style = getComputedStyle(element);
+        if (
+          style.display === "none" ||
+          style.visibility === "hidden" ||
+          style.visibility === "collapse"
+        )
+          return false;
+      }
+      return true;
+    });
+  function reconcileToolbar() {
     const buttons = toolbarButtons();
     const stop =
-      rovingStop.current && buttons.includes(rovingStop.current as never)
+      rovingStop.current &&
+      buttons.includes(rovingStop.current as HTMLButtonElement)
         ? rovingStop.current
         : buttons[0];
-    for (const button of buttons) button.tabIndex = button === stop ? 0 : -1;
+    rovingStop.current = stop ?? null;
+    for (const button of allToolbarButtons())
+      button.tabIndex = button === stop ? 0 : -1;
+  }
+  useEffect(() => {
+    reconcileToolbar();
   });
+  useEffect(() => {
+    const toolbar = toolbarRef.current;
+    if (!toolbar) return;
+    const container =
+      toolbar.closest(
+        ".note-format-target, .new-note-format-target, .version-preview",
+      ) ?? toolbar.parentElement;
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(reconcileToolbar);
+    if (container) observer?.observe(container);
+    window.addEventListener("resize", reconcileToolbar);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", reconcileToolbar);
+    };
+  }, [active, toolbarTarget]);
   function moveToolbarFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (
       event.altKey ||
@@ -866,8 +908,7 @@ export function EditorFormatting({
         const target = event.target as HTMLElement;
         if (target instanceof HTMLButtonElement && !target.disabled) {
           rovingStop.current = target;
-          for (const button of toolbarButtons())
-            button.tabIndex = button === target ? 0 : -1;
+          reconcileToolbar();
         }
       }}
       aria-label="Formatting"
