@@ -894,12 +894,21 @@ export function StudyView({
     )
       return;
     const target = event.target as HTMLElement;
-    // Space is the review's Show answer key, and the ✕ is its first Tab stop,
-    // so a keyboard user reaches the ✕ and presses Space. Reveal there instead
-    // of letting the focused control end the session; Enter and click end it.
-    if (event.key === " " && target.closest("[data-study-end]")) {
+    // On the first Tab stop, Space reveals a hidden answer; otherwise the
+    // button retains its normal keyboard activation.
+    if (
+      event.key === " " &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.shiftKey &&
+      !answer &&
+      !motion.exiting &&
+      session.position < session.cards.length &&
+      target.closest("[data-study-end]")
+    ) {
       event.preventDefault();
-      if (!answer) reveal();
+      reveal();
       return;
     }
     if (

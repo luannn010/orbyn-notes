@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
 import { StudyView } from "../../src/ui/StudyView";
 import { SourceError } from "../../src/study/sourceContracts";
 import type {
@@ -502,6 +503,7 @@ describe("local Study", () => {
   });
 
   it("reveals the answer with Space on the focused End session button", async () => {
+    const user = userEvent.setup();
     const { store } = memoryStore(true);
     render(<StudyView store={store} />);
     fireEvent.click(
@@ -510,13 +512,46 @@ describe("local Study", () => {
     // The ✕ is the review's first Tab stop, and Space shows the answer here.
     const end = screen.getByRole("button", { name: "End session" });
     end.focus();
-    expect(fireEvent.keyDown(end, { key: " " })).toBe(false);
+    await user.keyboard(" ");
     await finishReveal();
     expect(screen.getByRole("button", { name: "End session" })).toBeVisible();
     expect(screen.getByLabelText("Card answer")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "End session" }));
-    expect(screen.queryByLabelText("Card question")).not.toBeInTheDocument();
+    end.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByLabelText("Card answer")).not.toBeInTheDocument();
   });
+
+  it("ends a revealed session with Space on End session", async () => {
+    const user = userEvent.setup();
+    const { store } = memoryStore(true);
+    render(<StudyView store={store} />);
+    await user.click(
+      await screen.findByRole("button", { name: "Study 1 card" }),
+    );
+    await revealAnswer();
+    screen.getByRole("button", { name: "End session" }).focus();
+    await user.keyboard(" ");
+    expect(screen.queryByLabelText("Card answer")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Study 1 card" })).toBeVisible();
+  });
+
+  it("ends a completed session with Space on End session", async () => {
+    const user = userEvent.setup();
+    const { store } = memoryStore(true);
+    render(<StudyView store={store} />);
+    await user.click(
+      await screen.findByRole("button", { name: "Study 1 card" }),
+    );
+    await revealAnswer();
+    await user.click(screen.getByRole("button", { name: /^Good/ }));
+    await screen.findByRole("heading", { name: "Done for today" });
+    screen.getByRole("button", { name: "End session" }).focus();
+    await user.keyboard(" ");
+    expect(
+      screen.queryByRole("heading", { name: "Done for today" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("reconciles a committed grade after a lost response without grading twice", async () => {
     const { store, update, state, loseNextCommitResponse } = memoryStore(true);
     render(<StudyView store={store} />);
