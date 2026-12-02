@@ -106,7 +106,7 @@ export function clipIdentity(value: string): string {
   const components = url.search.slice(1).split("&");
   const kept = components.filter((component) => {
     const key = new URLSearchParams(`?${component}`).keys().next().value;
-    return key === undefined || !/^utm_/i.test(key);
+    return key !== undefined && !/^utm_/i.test(key);
   });
   if (kept.length !== components.length)
     url.search = kept.length ? `?${kept.join("&")}` : "";

@@ -335,6 +335,40 @@ it("refuses a second clip that differs only by a trailing slash, utm_* tracking 
     expect(distinct.snapshot.clips.items.at(-1)!.originalUrl).toBe(url);
   }
 });
+it("ignores empty query separators while keeping real parameter values", async () => {
+  const { clips } = await open();
+  const original = "https://example.test/a";
+  const saved = await act(clips, { ...create, url: original });
+  expect(saved.snapshot.clips.items[0]!.canonicalUrl).toBe(original);
+  for (const url of [
+    "https://example.test/a?utm_source=x&",
+    "https://example.test/a?&&%75TM_source=x&&",
+    "https://example.test/a?",
+  ]) {
+    const duplicate = await clips.prepare(await clips.read(), {
+      ...create,
+      url,
+    });
+    await expect(clips.commit(duplicate)).rejects.toBeInstanceOf(
+      ClipDuplicateError,
+    );
+  }
+  expect(clipIdentity("https://example.test/a?&&q=1&&utm_source=x&")).toBe(
+    clipIdentity("https://example.test/a?q=1"),
+  );
+  expect(clipIdentity("https://example.test/a?=;")).not.toBe(
+    clipIdentity(original),
+  );
+  for (const url of [
+    "https://example.test/a?=;",
+    "https://example.test/a?q=%E9&&utm_source=x",
+    "https://example.test/a?q=%F1&&utm_source=x",
+  ]) {
+    const result = await act(clips, { ...create, url });
+    expect(result.snapshot.clips.items.at(-1)!.originalUrl).toBe(url);
+    expect(result.snapshot.clips.items.at(-1)!.canonicalUrl).toBe(url);
+  }
+});
 it("keeps distinct encoded query bytes when creating clips", async () => {
   const { clips } = await open();
   const first = "https://example.test/path?q=%E9&utm_source=news";
