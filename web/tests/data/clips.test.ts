@@ -281,6 +281,12 @@ it("collapses a trailing path slash and utm_* tracking, and nothing else the iss
   expect(clipIdentity("https://example.test/a?q=%E9")).not.toBe(
     clipIdentity("https://example.test/a?q=%F1"),
   );
+  expect(clipIdentity("https://example.test/a?q=1&?utm_source=x")).not.toBe(
+    clipIdentity("https://example.test/a?q=1"),
+  );
+  expect(clipIdentity("https://example.test/a?utm_source=x&?page=1")).not.toBe(
+    clipIdentity("https://example.test/a?page=1"),
+  );
   expect(clipIdentity("https://example.test/a?q=a%20b")).not.toBe(
     clipIdentity("https://example.test/a?q=a+b"),
   );
