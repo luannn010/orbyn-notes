@@ -22,6 +22,7 @@ import { TagsView } from "../../src/ui/TagsView";
 import { VersionHistory } from "../../src/ui/VersionHistory";
 import { NoteEditor } from "../../src/ui/NoteEditor";
 import { Workspace } from "../../src/ui/Workspace";
+import { EcosystemContextForTests } from "../../src/sync/Provider";
 vi.mock("../../src/ui/RichEditor", () => ({
   RichEditor: ({
     readOnly,
@@ -138,21 +139,58 @@ function store(): NotesStore {
     close: vi.fn(),
   };
 }
-function workspace(api: NotesLibrary) {
+function workspace(api: NotesLibrary, synced = false) {
+  const snapshot = {
+    status: "Synced",
+    error: null,
+    tasks: [],
+    links: [],
+    syncedAt: "2026-11-28T00:00:00Z",
+  };
+  const controller = {
+    getSnapshot: () => snapshot,
+    subscribe: () => () => {},
+    syncNow: async () => {},
+    link: async () => {},
+  };
   return render(
-    <Workspace
-      library={api}
-      store={store()}
-      session={{
-        accountId: "synthetic",
-        deviceId: "synthetic",
-        deviceState: "trusted",
-        email: "library-fixture@example.test",
-      }}
-      onSignOut={vi.fn()}
-    />,
+    <EcosystemContextForTests.Provider value={synced ? controller : null}>
+      <Workspace
+        library={api}
+        store={store()}
+        session={{
+          accountId: "synthetic",
+          deviceId: "synthetic",
+          deviceState: "trusted",
+          email: "library-fixture@example.test",
+        }}
+        onSignOut={vi.fn()}
+      />
+    </EcosystemContextForTests.Provider>,
   );
 }
+
+it("explains retained synced copies and blocks permanent erase in the sync test", async () => {
+  const api = library();
+  workspace(api, true);
+  await screen.findByRole("heading", { name: "All notes" });
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  fireEvent.click(screen.getByRole("button", { name: "Data and export" }));
+  fireEvent.click(screen.getByRole("button", { name: "Erase this browser" }));
+  const dialog = screen.getByRole("dialog", {
+    name: "Erase notes from this browser?",
+  });
+  expect(dialog).not.toHaveTextContent("There is no synced copy");
+  expect(dialog).toHaveTextContent(
+    "Copies already uploaded to your account remain there",
+  );
+  fireEvent.change(within(dialog).getByLabelText("Type ERASE to confirm"), {
+    target: { value: "ERASE" },
+  });
+  expect(
+    within(dialog).getByRole("button", { name: "Erase this browser" }),
+  ).toBeDisabled();
+});
 describe("library mutation recovery", () => {
   it("reuses an immutable operation ID only after explicit reload", async () => {
     const effect = vi
@@ -216,7 +254,7 @@ describe("Tags design", () => {
   it("shows the designed column headings, count and persistent deletion note", () => {
     const view = renderTags();
     expect(screen.getByRole("heading", { name: "Tags" })).toBeInTheDocument();
-    expect(screen.getByText("1 tags")).toBeInTheDocument();
+    expect(screen.getByText("1 tag")).toBeInTheDocument();
     expect(
       screen.getAllByRole("columnheader").map((cell) => cell.textContent),
     ).toEqual(["Name", "Notes", "Last used", ""]);
@@ -525,7 +563,9 @@ it("passes the actual read-only generation only after typed erase confirmation",
   fireEvent.change(within(dialog).getByLabelText("Type ERASE to confirm"), {
     target: { value: "ERASE" },
   });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Erase notes" }));
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Erase this browser" }),
+  );
   await waitFor(() =>
     expect(api.eraseLegacy).toHaveBeenCalledWith(
       { deviceGeneration: 47, confirmation: "ERASE" },
@@ -573,7 +613,7 @@ it.each(["ready", "legacy-read-only"] as const)(
       within(dialog).getByRole("button", { name: "Open Journal to export" }),
     ).toBeEnabled();
     expect(
-      within(dialog).getByRole("button", { name: "Erase notes" }),
+      within(dialog).getByRole("button", { name: "Erase this browser" }),
     ).toBeDisabled();
     expect(api.eraseLegacy).not.toHaveBeenCalled();
   },
@@ -642,7 +682,7 @@ it("keeps a pending tag list guarded until cancelled without rewriting saved tag
   fireEvent.keyDown(screen.getByLabelText("Tags, separated by commas"),{key:"Escape"});
   expect(checkClose()).toBe("allowed");
   expect(
-    screen.getByRole("button", { name: "Current note tags" }),
+    screen.getByRole("group", { name: "Current note tags" }),
   ).toBeInTheDocument();
 });
 it("ignores old reload completion after replacement or cleared action", async () => {
@@ -667,4 +707,23 @@ it("ignores old reload completion after replacement or cleared action", async ()
   });
   expect(view.result.current.reloaded).toBe(false);
   expect(view.result.current.error).toBe("");
+});
+describe("sidebar navigation state", () => {
+  it("marks only the active sidebar item as the current page", async () => {
+    workspace(library());
+    await screen.findByRole("heading", { name: "All notes" });
+    const nav = screen.getAllByRole("navigation")[0]!;
+    const current = () =>
+      within(nav)
+        .getAllByRole("button")
+        .filter((b) => b.getAttribute("aria-current") === "page");
+    expect(current().map((b) => b.className)).toEqual(["nav active"]);
+    expect(current()[0]).toHaveTextContent("All notes");
+    fireEvent.click(within(nav).getByRole("button", { name: /^Pinned/ }));
+    expect(current().map((b) => b.className)).toEqual(["nav active"]);
+    expect(current()[0]).toHaveTextContent("Pinned");
+    for (const b of within(nav).getAllByRole("button"))
+      if (!b.classList.contains("active"))
+        expect(b).not.toHaveAttribute("aria-current");
+  });
 });

@@ -5,6 +5,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -42,6 +43,7 @@ function overlayHost(anchor: Element | null): HTMLElement {
   return anchor?.closest<HTMLDialogElement>("dialog[open]") ?? document.body;
 }
 
+// design: notes/format-shortcuts
 export function EditorTooltip({
   label,
   shortcut,
@@ -363,6 +365,7 @@ export function EditorFormatting({
       );
     }
   }
+  // design: notes/markdown-view
   function changeView(next: boolean) {
     if (next === markdown || !current.current.active) return;
     if (next && !current.current.sourceEditing) return;
@@ -511,6 +514,7 @@ export function EditorFormatting({
     else if (command === "undo") chain.undo().run();
     else chain.redo().run();
   }
+  // design: notes/format-menu
   function openMenu(
     kind: "context" | "style" | "more",
     left: number,
@@ -819,10 +823,97 @@ export function EditorFormatting({
                 item.command,
               ) && editor.isActive(item.command),
           )?.label ?? "Text");
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const rovingStop = useRef<HTMLElement | null>(null);
+  const allToolbarButtons = () =>
+    Array.from(
+      toolbarRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [],
+    );
+  const toolbarButtons = () =>
+    allToolbarButtons().filter((button) => {
+      if (button.disabled) return false;
+      for (
+        let element: HTMLElement | null = button;
+        element;
+        element = element.parentElement
+      ) {
+        const style = getComputedStyle(element);
+        if (
+          style.display === "none" ||
+          style.visibility === "hidden" ||
+          style.visibility === "collapse"
+        )
+          return false;
+      }
+      return true;
+    });
+  function reconcileToolbar() {
+    const buttons = toolbarButtons();
+    const stop =
+      rovingStop.current &&
+      buttons.includes(rovingStop.current as HTMLButtonElement)
+        ? rovingStop.current
+        : buttons[0];
+    rovingStop.current = stop ?? null;
+    for (const button of allToolbarButtons())
+      button.tabIndex = button === stop ? 0 : -1;
+  }
+  useEffect(() => {
+    reconcileToolbar();
+  });
+  useEffect(() => {
+    const toolbar = toolbarRef.current;
+    if (!toolbar) return;
+    const container =
+      toolbar.closest(
+        ".note-format-target, .new-note-format-target, .version-preview",
+      ) ?? toolbar.parentElement;
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(reconcileToolbar);
+    if (container) observer?.observe(container);
+    window.addEventListener("resize", reconcileToolbar);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", reconcileToolbar);
+    };
+  }, [active, toolbarTarget]);
+  function moveToolbarFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
+    )
+      return;
+    const buttons = toolbarButtons();
+    const index = buttons.findIndex((button) => button === event.target);
+    if (index < 0) return;
+    event.preventDefault();
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? buttons.length - 1
+          : (index + (event.key === "ArrowRight" ? 1 : -1) + buttons.length) %
+            buttons.length;
+    buttons[next]?.focus();
+  }
   const toolbar = (
     <div
+      ref={toolbarRef}
       className="format editor-format-toolbar"
       role="toolbar"
+      onKeyDown={moveToolbarFocus}
+      onFocus={(event) => {
+        const target = event.target as HTMLElement;
+        if (target instanceof HTMLButtonElement && !target.disabled) {
+          rovingStop.current = target;
+          reconcileToolbar();
+        }
+      }}
       aria-label="Formatting"
       inert={disabled}
       aria-disabled={disabled || undefined}
