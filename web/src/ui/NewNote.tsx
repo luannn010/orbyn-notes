@@ -1,3 +1,4 @@
+import { PlannerLinks, useEcosystemEnabled } from "../sync/Provider";
 import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
@@ -50,6 +51,7 @@ const starters = [
     headings: ["Terms", "Summary", "Cards"],
   },
 ];
+// design: notes/new-note-starter
 function starterDocument(name: string): NoteDocument {
   const starter = starters.find((item) => item.name === name)!;
   if (name === "Meeting")
@@ -113,11 +115,14 @@ function starterDocument(name: string): NoteDocument {
     ]),
   };
 }
+// design: notes/new-note
+// design: notes/new-note-states
 export function NewNote({
   store,
   initialTags = [],
   onSaved,
   onBack,
+  onOpenTag,
   quick = false,
   onOpen,
   onClose,
@@ -126,6 +131,7 @@ export function NewNote({
   initialTags?: string[];
   onSaved: (note: Note) => void;
   onBack: () => void;
+  onOpenTag?: (tag: string) => void;
   quick?: boolean;
   onOpen?: (note: Note) => Promise<void>;
   onClose?: () => void;
@@ -140,6 +146,7 @@ export function NewNote({
     error: "",
     copied: false,
   });
+  const ecosystem = useEcosystemEnabled();
   const writer = useRef<CaptureWriter | null>(null);
   if (!writer.current)
     writer.current = new CaptureWriter(store, initialTags, setState, (note) =>
@@ -195,6 +202,7 @@ export function NewNote({
     writer.current!.change({ ...writer.current!.state.value, ...patch });
   }
   const empty = !meaningful(state.value);
+  // design: notes/quick-note-states
   const status =
     state.status === "empty"
       ? quick
@@ -358,6 +366,9 @@ export function NewNote({
         {!quick && (
           <CompactNoteTags
             tags={state.value.tags}
+            onOpenTag={state.note && state.status === "saved" && onOpenTag
+              ? (tag) => leave(() => onOpenTag(tag))
+              : undefined}
             onChange={(tags) => change({ tags })}
             onPendingChange={(pending) => {
               compactTagPending.current = pending;
@@ -372,12 +383,13 @@ export function NewNote({
           >
             <span
               className="new-note-pill"
-              title="Planner links are not available in this beta"
+              title={ecosystem ? "Link saved notes to existing Planner tasks" : "Planner links are not available in this beta"}
             >
-              Link a task · Planned
+              {ecosystem ? state.note ? "Tasks · Planner" : "Save this note to link a task" : "Link a task · Planned"}
             </span>
           </CompactNoteTags>
         )}
+        {!quick && state.note && ecosystem && <PlannerLinks noteId={state.note.id} />}
         {quick && tagOpen && (
           <form
             className="capture-tag-form"

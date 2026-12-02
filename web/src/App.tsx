@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createAccountService, subscribeLock } from "./account";
+import type { AccountServiceHandle } from "./account";
 import type { AccountService, AccountSession } from "./domain/contracts";
+import { AccountError } from "./domain/contracts";
 import type { NotesLibraryStore } from "./library/contracts";
 import { AccountView, PendingDevice } from "./ui/AccountView";
 import { usePreferences } from "./ui/primitives";
@@ -12,6 +14,7 @@ import { useIncomingNoteLink } from "./links/useIncomingNoteLink";
 import { IncomingNoteLink } from "./ui/noteLinks/IncomingNoteLink";
 import { localModeSelected, openLocalSession, selectLocalMode } from "./data/local";
 import { lock } from "./account/session";
+import { EcosystemProvider } from "./sync/Provider";
 import { isQuickWindow, requireQuickClosed, setCaptureScope } from "./desktop/capture";
 const QuickNoteWindow = lazy(() => import("./ui/QuickNoteWindow").then(module => ({ default: module.QuickNoteWindow })));
 const QuickNoteLocked = lazy(() => import("./ui/QuickNoteWindow").then(module => ({ default: module.QuickNoteLocked })));
@@ -32,9 +35,10 @@ export function App() {
 }
 function AppContent({ quick = false, onUseWithoutAccount }: { quick?: boolean; onUseWithoutAccount?: () => void }) {
   usePreferences();
-  const [service, setService] = useState<AccountService | null>(null);
+  const [service, setService] = useState<AccountServiceHandle | null>(null);
   const [session, setSession] = useState<AccountSession | null>(null);
-  const [store, setStore] = useState<NotesLibraryStore | null>(null);
+  const [storeHandles, setStoreHandles] = useState<{ workspace: NotesLibraryStore; sync: NotesLibraryStore } | null>(null);
+  const store = storeHandles?.workspace ?? null;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -50,32 +54,42 @@ function AppContent({ quick = false, onUseWithoutAccount }: { quick?: boolean; o
         // initial URL intent until the first session; revoke an active one.
         if (activeSession.current) incoming.revoke();
         setSession(null);
-        setStore(null);
+        setStoreHandles(null);
         setError("");
       }),
     [incoming.revoke],
   );
   useEffect(() => {
     let active = true;
+    let created: AccountServiceHandle | null = null;
     setLoading(true);
     setError("");
     try {
-      const original = local ? null : createAccountService();
-      const account = original && isDesktop()
-        ? protectOperations(original, Object.keys(original))
-        : original;
+      created = local ? null : createAccountService();
+      const account = created && isDesktop()
+        ? protectOperations(created, Object.keys(created).filter(key => key !== "syncRequest"))
+        : created;
       setService(account);
-      void (local ? openLocalSession(() => active) : account!.current())
+      const reconnect = import.meta.env.VITE_ECOSYSTEM_SYNC === "1" && new URLSearchParams(location.search).get("connect") === "1";
+      void (local ? openLocalSession(() => active) : reconnect ? Promise.resolve(null) : account!.current())
         .then((s) => {
           if (active) {
             setSession(s);
           }
         })
-        .catch(() => {
-          if (active)
-            setError(
-              "The account or encryption service isn’t available. Your saved notes were not changed.",
-            );
+        .catch((failure) => {
+          if (!active) return;
+          if (
+            !local &&
+            failure instanceof AccountError &&
+            failure.code === "local_access_invalid"
+          ) {
+            setSession(null);
+            return;
+          }
+          setError(
+            "The account or encryption service isn’t available. Your saved notes were not changed.",
+          );
         })
         .finally(() => {
           if (active) setLoading(false);
@@ -88,6 +102,7 @@ function AppContent({ quick = false, onUseWithoutAccount }: { quick?: boolean; o
     }
     return () => {
       active = false;
+      created?.close();
     };
   }, [attempt, local]);
   useEffect(() => {
@@ -100,8 +115,9 @@ function AppContent({ quick = false, onUseWithoutAccount }: { quick?: boolean; o
       .then((s) => {
         opened = s;
         if (active)
-          setStore(
-            isDesktop()
+          setStoreHandles({
+            sync: s,
+            workspace: isDesktop()
               ? protectOperations(s, [
                   "create",
                   "update",
@@ -110,7 +126,7 @@ function AppContent({ quick = false, onUseWithoutAccount }: { quick?: boolean; o
                   "erase",
                 ])
               : s,
-          );
+          });
         else s.close();
       })
       .catch(() => {
@@ -125,7 +141,7 @@ function AppContent({ quick = false, onUseWithoutAccount }: { quick?: boolean; o
     return () => {
       active = false;
       opened?.close();
-      setStore(null);
+      setStoreHandles(null);
     };
   }, [session, attempt]);
   useEffect(() => {
@@ -144,7 +160,7 @@ function AppContent({ quick = false, onUseWithoutAccount }: { quick?: boolean; o
       } else await service?.signOut();
       incoming.revoke();
       store?.close();
-      setStore(null);
+      setStoreHandles(null);
       setSession(null);
       setError("");
     } catch (error) {
@@ -161,7 +177,7 @@ function AppContent({ quick = false, onUseWithoutAccount }: { quick?: boolean; o
     setActionError("");
     incoming.revoke();
     store?.close();
-    setStore(null);
+    setStoreHandles(null);
     setSession(null);
     setError("");
     selectLocalMode(true);
@@ -243,7 +259,7 @@ function AppContent({ quick = false, onUseWithoutAccount }: { quick?: boolean; o
     );
   if (!store) return publicNotice;
   if (quick) return <QuickNoteWindow key={session.accountId} store={store} />;
-  return (
+  const workspace = (
     <div className="notes-entry-layout">
       {incomingNotice}
       {actionError && <p role="alert" className="banner">{actionError}</p>}
@@ -264,6 +280,9 @@ function AppContent({ quick = false, onUseWithoutAccount }: { quick?: boolean; o
       </Suspense>
     </div>
   );
+  return import.meta.env.VITE_ECOSYSTEM_SYNC === "1" && !local && service
+    ? <EcosystemProvider store={storeHandles?.sync ?? store} service={service} identity={session}>{workspace}</EcosystemProvider>
+    : workspace;
 }
 function Loading() {
   const [show, setShow] = useState(false);
