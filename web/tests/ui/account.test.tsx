@@ -35,7 +35,7 @@ describe("account views", () => {
     fireEvent.click(screen.getByText("Create an account"));
     const field = screen.getByLabelText("Invite code");
     const hint = screen.getByText(
-      "Paste it with or without dashes or spaces. Upper or lower case both work.",
+      "Paste it with or without dashes or spaces. Upper or lower case both work. Enter all 16 characters to continue.",
     );
     expect(screen.getByText("Continue")).toBeDisabled();
     expect(field).toHaveAttribute("aria-describedby", hint.id);

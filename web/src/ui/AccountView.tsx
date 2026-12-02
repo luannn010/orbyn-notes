@@ -149,7 +149,7 @@ export function AccountView({
                   </label>
                   <small id="invite-code-hint">
                     Paste it with or without dashes or spaces. Upper or lower
-                    case both work.
+                    case both work. Enter all 16 characters to continue.
                   </small>
                 </>
               ) : null}
