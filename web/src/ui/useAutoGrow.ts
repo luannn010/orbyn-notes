@@ -13,7 +13,24 @@ export function useAutoGrow(
       if (el.scrollHeight > 0) el.style.height = `${el.scrollHeight}px`;
     };
     fit();
+    let width = el.getBoundingClientRect().width;
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(() => {
+            const nextWidth = el.getBoundingClientRect().width;
+            if (nextWidth !== width) {
+              width = nextWidth;
+              fit();
+            }
+          });
+    observer?.observe(el);
     window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
+    document.fonts?.addEventListener("loadingdone", fit);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", fit);
+      document.fonts?.removeEventListener("loadingdone", fit);
+    };
   }, [ref, value]);
 }
