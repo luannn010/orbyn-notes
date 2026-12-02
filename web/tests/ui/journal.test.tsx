@@ -371,6 +371,16 @@ describe("protected Journal UI", () => {
     expect(button).toHaveAccessibleDescription(/5 consecutive days/);
     expect(fixture.vault.update).toHaveBeenCalledTimes(5);
   });
+  it("uses singular habit in calendar labels and tooltips when one is eligible", async () => {
+    useNovemberClock();
+    const month = journalToday().slice(0, 7), fixture = testVault();
+    await fixture.vault.update(() => history(1, `${month}-01`, () => [`${month}-02`]));
+    const { container } = render(<JournalView vault={fixture.vault} />);
+    const cell = Array.from(container.querySelectorAll(".journal-calendar-days button"))
+      .find((item) => item.querySelector("em")?.textContent === "2")!;
+    expect(cell).toHaveAccessibleName(/1 of 1 habit(?: ·|$)/);
+    expect(cell.querySelector(".journal-day-tip")).toHaveTextContent(/1 of 1 habit$/);
+  });
   it("draws a proportional bar per day with the count on hover and focus", async () => {
     useNovemberClock();
     const month = journalToday().slice(0, 7),
