@@ -852,7 +852,7 @@ function JournalWorkspace({
                       {plainText(day.entry!.document).trim()}
                     </span>
                     <small>
-                      {day.habitsCompleted} of {day.habitTotal} habits
+                      {day.habitsCompleted} of {day.habitTotal} {day.habitTotal === 1 ? "habit" : "habits"}
                     </small>
                   </button>
                 ))}

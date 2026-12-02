@@ -20,6 +20,7 @@ import {
   saveHabit,
   setHabitCompletion,
   validateJournalData,
+  writeJournalEntry,
 } from "../../src/collections/journal";
 import type { NoteDocument } from "../../src/domain/contracts";
 import { plainText } from "../../src/ui/model";
@@ -384,6 +385,20 @@ describe("protected Journal UI", () => {
     expect(emptyCell.querySelector(".journal-day-tip")).toHaveTextContent(/0 of 0 habits$/);
     expect(cell).toHaveAccessibleName(/1 of 1 habit(?: ·|$)/);
     expect(cell.querySelector(".journal-day-tip")).toHaveTextContent(/1 of 1 habit$/);
+  });
+  it.each([0, 1, 2])("uses the eligible habit total in a history row (%i)", async (total) => {
+    useNovemberClock();
+    const day = journalToday(), fixture = testVault();
+    await fixture.vault.update(() => writeJournalEntry(
+      history(total, day, () => []), day,
+      { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "A written day" }] }] },
+      null, new Date(),
+    ));
+    render(<JournalView vault={fixture.vault} />);
+    fireEvent.click(screen.getByRole("button", { name: "Past entries" }));
+    expect(screen.getByRole("button", { name: /A written day/ })).toHaveTextContent(
+      `0 of ${total} ${total === 1 ? "habit" : "habits"}`,
+    );
   });
   it("draws a proportional bar per day with the count on hover and focus", async () => {
     useNovemberClock();

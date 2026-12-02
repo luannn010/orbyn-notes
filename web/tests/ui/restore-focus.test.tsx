@@ -83,7 +83,7 @@ it("moves focus to the list heading when an empty-state import finishes", async 
   fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
   const dialog = await screen.findByRole("dialog", { name: "Import Markdown" });
   fireEvent.click(dialog.querySelector<HTMLButtonElement>("button.primary")!);
-  await screen.findByText(/Imported 1 notes/);
+  await screen.findByText("Imported 1 note");
   await waitFor(() => expect(screen.queryByRole("button", { name: "Import notes" })).toBeNull());
   await waitFor(() => expect(document.activeElement?.tagName).toBe("H1"));
 });
