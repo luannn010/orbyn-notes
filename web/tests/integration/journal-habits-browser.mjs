@@ -396,7 +396,9 @@ try {
         [5, 100, 5],
         [6, 0, 0],
       ]) {
-        const button = days.filter({ hasText: new RegExp(`^${day}`) });
+        const button = days.filter({
+          has: calendarPage.locator("em", { hasText: new RegExp(`^${day}$`) }),
+        });
         await expect(button.locator("s")).toHaveAttribute(
           "style",
           new RegExp(`\\(${percent} / 100\\)`),
