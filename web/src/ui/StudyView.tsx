@@ -894,6 +894,23 @@ export function StudyView({
     )
       return;
     const target = event.target as HTMLElement;
+    // On the first Tab stop, Space reveals a hidden answer; otherwise the
+    // button retains its normal keyboard activation.
+    if (
+      event.key === " " &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.shiftKey &&
+      !answer &&
+      !motion.exiting &&
+      session.position < session.cards.length &&
+      target.closest("[data-study-end]")
+    ) {
+      event.preventDefault();
+      reveal();
+      return;
+    }
     if (
       target.closest(
         'input,textarea,select,button,a,[role="button"],dialog,[contenteditable="true"],[role="menu"],[role="listbox"]',
@@ -1176,6 +1193,7 @@ export function StudyView({
             </span>
             <button
               aria-label="End session"
+              data-study-end=""
               disabled={busy || !!pendingReview.current}
               onClick={() => {
                 setSession(null);
