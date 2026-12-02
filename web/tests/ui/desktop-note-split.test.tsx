@@ -26,7 +26,10 @@ vi.mock("../../src/ui/RichEditor", () => ({
   RichEditor: () => <div aria-label="Note content">Writing surface</div>,
 }));
 
-let resize: () => void;
+const observers = new Set<() => void>();
+const resize = () => {
+  for (const notify of [...observers]) notify();
+};
 let availableWidth = 1000;
 beforeEach(() => {
   localStorage.clear();
@@ -38,6 +41,7 @@ beforeEach(() => {
     setChrome: vi.fn(),
   };
   availableWidth = 1000;
+  observers.clear();
   vi.stubGlobal("matchMedia", () => ({
     matches: true,
     addEventListener: vi.fn(),
@@ -49,11 +53,23 @@ beforeEach(() => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
+      private readonly callback: () => void;
+      private readonly targets = new Set<Element>();
       constructor(callback: () => void) {
-        resize = callback;
+        this.callback = callback;
       }
-      observe() {}
-      disconnect() {}
+      observe(target: Element) {
+        this.targets.add(target);
+        observers.add(this.callback);
+      }
+      unobserve(target: Element) {
+        this.targets.delete(target);
+        if (this.targets.size === 0) observers.delete(this.callback);
+      }
+      disconnect() {
+        this.targets.clear();
+        observers.delete(this.callback);
+      }
     },
   );
 });
