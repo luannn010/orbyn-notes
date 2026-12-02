@@ -1836,21 +1836,21 @@ export function Workspace({
     const controller = new AbortController();
     importController.current = controller;
     setImportStopping(false);
-    setImportProgress(`Importing 0 of ${batch.length} notes…`);
+    setImportProgress(`Importing 0 of ${batch.length} ${batch.length === 1 ? "note" : "notes"}…`);
     try {
       const plan = importPlan.current ?? prepareMarkdownImport(batch, snapshot?.token.epoch);
       importPlan.current = plan;
       const result = await trackOperation(() => runMarkdownImport(store, plan, controller.signal, saved => {
           done = saved;
           if (ticket !== importGeneration.current) return;
-          setImportProgress(`Importing ${done} of ${batch.length} notes…`);
+          setImportProgress(`Importing ${done} of ${batch.length} ${batch.length === 1 ? "note" : "notes"}…`);
           if (importOrigin.current === "setup") setSetupImported(prior + done);
       }));
       if (ticket !== importGeneration.current) return;
       importHeld.current = false;
       importPlan.current = null;
       setImports(null);
-      setNotice(result.stopped ? `Import stopped. Imported ${done} of ${batch.length} notes.` : `Imported ${done} notes`);
+      setNotice(result.stopped ? `Import stopped. Imported ${done} of ${batch.length} ${batch.length === 1 ? "note" : "notes"}.` : `Imported ${done} ${done === 1 ? "note" : "notes"}`);
       if (importOrigin.current === "setup") setSetupImportState(result.stopped ? "idle" : "completed");
     } catch (failure) {
       if (ticket === importGeneration.current) {
@@ -1861,8 +1861,8 @@ export function Workspace({
         importHeld.current = remaining.length > 0;
         setImportError(
           failure instanceof MarkdownImportFailure
-            ? `Imported ${done} of ${batch.length} notes. ${failure.message} ${message(failure.failure)}`
-            : `Imported ${done} of ${batch.length} notes. ${message(failure)}`,
+            ? `Imported ${done} of ${batch.length} ${batch.length === 1 ? "note" : "notes"}. ${failure.message} ${message(failure.failure)}`
+            : `Imported ${done} of ${batch.length} ${batch.length === 1 ? "note" : "notes"}. ${message(failure)}`,
         );
         if (importOrigin.current === "setup") setSetupImportState("failed");
       }
@@ -3144,7 +3144,7 @@ export function Workspace({
                   setUndo(null);
                   selectedSnapshot.current = undefined;
                   setSelected(null);
-                  setNotice(`Removed ${result.removedCount} notes permanently`);
+                  setNotice(`Removed ${result.removedCount} ${result.removedCount === 1 ? "note" : "notes"} permanently`);
                 },
               );
             }}
@@ -3254,7 +3254,7 @@ export function Workspace({
             cancelMarkdown();
           }}
         >
-          <p>{imports.length} files ready. Original files remain untouched.</p>
+          <p>{imports.length} {imports.length === 1 ? "file" : "files"} ready. Original files remain untouched.</p>
           {importing && <p role="status">{importStopping ? "Stopping…" : importProgress}</p>}
           {importError && (
             <p className="markdown-import-error" role="alert">

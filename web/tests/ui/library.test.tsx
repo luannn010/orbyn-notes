@@ -473,7 +473,7 @@ it("requires explicit Empty Trash confirmation and reports the actual removed co
       "Empty Trash",
     ),
   );
-  await screen.findByText("Removed 1 notes permanently");
+  await screen.findByText("Removed 1 note permanently");
   expect(api.emptyTrash).toHaveBeenCalledWith(
     snapshot.token,
     expect.any(String),

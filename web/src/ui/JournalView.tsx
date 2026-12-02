@@ -852,7 +852,7 @@ function JournalWorkspace({
                       {plainText(day.entry!.document).trim()}
                     </span>
                     <small>
-                      {day.habitsCompleted} of {day.habitTotal} habits
+                      {day.habitsCompleted} of {day.habitTotal} {day.habitTotal === 1 ? "habit" : "habits"}
                     </small>
                   </button>
                 ))}
@@ -1183,7 +1183,7 @@ function Calendar({
           <button
             key={day.date}
             disabled={day.date > today}
-            aria-label={`${dayTitle(day.date)} · ${day.habitsCompleted} of ${day.habitTotal} habits${day.written ? " · written" : ""}`}
+            aria-label={`${dayTitle(day.date)} · ${day.habitsCompleted} of ${day.habitTotal} ${day.habitTotal === 1 ? "habit" : "habits"}${day.written ? " · written" : ""}`}
             aria-pressed={day.date === selected}
             aria-current={day.date === today ? "date" : undefined}
             onClick={() => onSelect(day.date)}
@@ -1197,7 +1197,7 @@ function Calendar({
               }}
             />
             <span className="journal-day-tip" aria-hidden="true">
-              {`${dayDate(day.date).toLocaleDateString(undefined, { weekday: "short" })} ${Number(day.date.slice(-2))} · ${day.habitsCompleted} of ${day.habitTotal} habits`}
+              {`${dayDate(day.date).toLocaleDateString(undefined, { weekday: "short" })} ${Number(day.date.slice(-2))} · ${day.habitsCompleted} of ${day.habitTotal} ${day.habitTotal === 1 ? "habit" : "habits"}`}
             </span>
           </button>
         ))}

@@ -234,7 +234,7 @@ try {
     name: "Import Markdown",
     exact: true,
   });
-  await expect(imports).toContainText("1 files ready");
+  await expect(imports).toContainText("1 file ready");
   await imports.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.locator(".note-row")).toHaveCount(1);
   const retryChooser = page.waitForEvent("filechooser");
