@@ -119,6 +119,7 @@ export function AccountView({
           </div>
         ) : (
           <form
+            aria-busy={busy}
             onSubmit={(e) => {
               e.preventDefault();
               void submit();
