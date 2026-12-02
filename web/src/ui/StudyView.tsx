@@ -1723,8 +1723,11 @@ export function StudyView({
                                 ? "Linked notes"
                                 : "Added by hand"}
                             </td>
-                            <td>{ownCards.length}</td>
-                            <td>{ownDue ? `${ownDue} due` : "Nothing due"}</td>
+                            <td>
+                              <span className="study-deck-count-desktop">{ownCards.length}</span>
+                              <span className="study-deck-count-phone">{countText(ownCards.length, "card")}</span>
+                            </td>
+                            <td>{ownDue ? <span className="study-deck-due">{ownDue} due</span> : "Nothing due"}</td>
                             <td>{last ? dateText(last) : "Not studied yet"}</td>
                           </tr>
                         );
