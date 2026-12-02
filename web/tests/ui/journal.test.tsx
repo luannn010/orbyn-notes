@@ -374,10 +374,14 @@ describe("protected Journal UI", () => {
   it("uses singular habit in calendar labels and tooltips when one is eligible", async () => {
     useNovemberClock();
     const month = journalToday().slice(0, 7), fixture = testVault();
-    await fixture.vault.update(() => history(1, `${month}-01`, () => [`${month}-02`]));
+    await fixture.vault.update(() => history(1, `${month}-02`, () => [`${month}-02`]));
     const { container } = render(<JournalView vault={fixture.vault} />);
     const cell = Array.from(container.querySelectorAll(".journal-calendar-days button"))
       .find((item) => item.querySelector("em")?.textContent === "2")!;
+    const emptyCell = Array.from(container.querySelectorAll(".journal-calendar-days button"))
+      .find((item) => item.querySelector("em")?.textContent === "1")!;
+    expect(emptyCell).toHaveAccessibleName(/0 of 0 habits(?: ·|$)/);
+    expect(emptyCell.querySelector(".journal-day-tip")).toHaveTextContent(/0 of 0 habits$/);
     expect(cell).toHaveAccessibleName(/1 of 1 habit(?: ·|$)/);
     expect(cell.querySelector(".journal-day-tip")).toHaveTextContent(/1 of 1 habit$/);
   });
