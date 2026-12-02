@@ -723,6 +723,53 @@ describe("encrypted library metadata owner", () => {
     await expect(pending).rejects.toThrow("closed");
     expect(await ready(await open())).toEqual(before);
   });
+  it("retains a failed write after an overlapping write settles", async () => {
+    const store = await open(),
+      a = await store.create({ ...input, title: "First" }),
+      b = await store.create({ ...input, title: "Second" }),
+      write = database.mutateRecord;
+    let entries = 0,
+      releaseSecond!: () => void,
+      secondEntered!: () => void;
+    const gate = new Promise<void>((resolve) => {
+        releaseSecond = resolve;
+      }),
+      entered = new Promise<void>((resolve) => {
+        secondEntered = resolve;
+      });
+    vi.spyOn(database, "mutateRecord").mockImplementation(async (...args) => {
+      if (++entries === 1) {
+        await entered;
+        throw new Error("Synthetic write failure");
+      }
+      secondEntered();
+      await gate;
+      return write(...args);
+    });
+    const first = store.update(a.id, { title: "Failed" }, a.revision),
+      failure = expect(first).rejects.toThrow("Synthetic write failure"),
+      second = store.update(b.id, { title: "Saved" }, b.revision);
+    try {
+      await entered;
+      await failure;
+      expect(store.persistence().status).toBe("saving");
+      releaseSecond();
+      await second;
+      expect(store.persistence()).toMatchObject({
+        status: "failed",
+        message: "Synthetic write failure",
+      });
+    } finally {
+      releaseSecond();
+      await Promise.allSettled([first, second]);
+    }
+    await store.update(
+      b.id,
+      { title: "Retry" },
+      (await store.get(b.id))!.revision,
+    );
+    expect(store.persistence().status).toBe("ready");
+  });
   it("keeps the saving status until every overlapping write settles", async () => {
     const store = await open(),
       a = await store.create({ ...input, title: "First" }),
@@ -763,7 +810,6 @@ describe("encrypted library metadata owner", () => {
   });
 });
 
-
 it("replays caller-identified creation after reopen without duplicating or adopting competing content", async () => {
   let store = await open();
   const id = crypto.randomUUID();
@@ -773,9 +819,13 @@ it("replays caller-identified creation after reopen without duplicating or adopt
   store = await open();
   const retry = await store.create(input, id);
   expect(retry).toEqual(first);
-  expect((await store.list()).filter(note => note.id === id)).toHaveLength(1);
-  await expect(store.create({ ...input, title: "Competing" }, id)).rejects.toMatchObject({ code: "revision_conflict" });
+  expect((await store.list()).filter((note) => note.id === id)).toHaveLength(1);
+  await expect(
+    store.create({ ...input, title: "Competing" }, id),
+  ).rejects.toMatchObject({ code: "revision_conflict" });
   await store.update(id, { title: "Later revision" }, 1);
-  await expect(store.create(input, id)).rejects.toMatchObject({ code: "revision_conflict" });
+  await expect(store.create(input, id)).rejects.toMatchObject({
+    code: "revision_conflict",
+  });
   expect((await store.get(id))?.title).toBe("Later revision");
 });
