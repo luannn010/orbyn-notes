@@ -224,3 +224,100 @@ describe("Notes-only reference document admission", () => {
     ).toThrow();
   });
 });
+
+describe("Editor-loadable document admission", () => {
+  const invalid = /^invalid_document:/;
+  const inline = (content: unknown[]) => ({
+    type: "doc",
+    content: [{ type: "paragraph", content }],
+  });
+  it("keeps admitting ordinary inline text with supported marks", () => {
+    const value = inline([
+      { type: "text", text: "Kept", marks: [{ type: "bold" }] },
+    ]);
+    expect(validateDocument(value)).toEqual(value);
+  });
+  it("rejects an empty text node the editor cannot load", () => {
+    expect(() => validateDocument(inline([{ type: "text", text: "" }]))).toThrow(
+      invalid,
+    );
+    expect(() =>
+      validateNoteDocument(inline([{ type: "text", text: "" }])),
+    ).toThrow(invalid);
+  });
+  it("rejects a text node directly under doc", () => {
+    expect(() =>
+      validateDocument({
+        type: "doc",
+        content: [{ type: "text", text: "Leaked" }],
+      }),
+    ).toThrow(invalid);
+  });
+  it.each(["blockquote", "listItem", "taskItem"])(
+    "rejects a text node under non-inline %s content",
+    (parent) => {
+      const text = { type: "text", text: "Leaked" };
+      const value =
+        parent === "blockquote"
+          ? { type: "doc", content: [{ type: "blockquote", content: [text] }] }
+          : parent === "listItem"
+            ? {
+                type: "doc",
+                content: [
+                  {
+                    type: "bulletList",
+                    content: [{ type: "listItem", content: [text] }],
+                  },
+                ],
+              }
+            : {
+                type: "doc",
+                content: [
+                  {
+                    type: "taskList",
+                    content: [
+                      {
+                        type: "taskItem",
+                        attrs: { checked: false },
+                        content: [text],
+                      },
+                    ],
+                  },
+                ],
+              };
+      expect(() => validateDocument(value)).toThrow(invalid);
+    },
+  );
+  it("rejects mark entries that are not plain objects with a string type", () => {
+    for (const marks of [
+      null,
+      ["bold"],
+      [null],
+      [["bold"]],
+      [{}],
+      [{ type: 7 }],
+    ]) {
+      expect(
+        () => validateDocument(inline([{ type: "text", text: "x", marks }])),
+        `marks: ${JSON.stringify(marks)}`,
+      ).toThrow(invalid);
+    }
+    expect(() =>
+      validateDocument(
+        inline([{ type: "text", text: "x", marks: [{ type: "blink" }] }]),
+      ),
+    ).toThrow(invalid);
+  });
+  it("rejects inherited marks and accepts an own type on a null-prototype mark", () => {
+    const inherited = Object.create({ type: "bold" });
+    expect(() => validateDocument(inline([{ type: "text", text: "x", marks: [inherited] }]))).toThrow(invalid);
+    const hidden = Object.defineProperty({}, "type", { value: "bold", enumerable: false });
+    expect(() => validateDocument(inline([{ type: "text", text: "x", marks: [hidden] }]))).toThrow(invalid);
+    let reads = 0;
+    const unstable = { get type() { return ++reads <= 3 ? "bold" : undefined; } };
+    expect(() => validateDocument(inline([{ type: "text", text: "x", marks: [unstable] }]))).toThrow(invalid);
+    const plain = Object.assign(Object.create(null), { type: "bold" });
+    const result = validateDocument(inline([{ type: "text", text: "x", marks: [plain] }]));
+    expect(() => validateDocument(result)).not.toThrow();
+  });
+});
