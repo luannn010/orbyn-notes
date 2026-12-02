@@ -29,7 +29,7 @@ describe("Study phone layout", () => {
 
   it("makes the Study action a full-width, first large action", () => {
     expect(phone).toMatch(
-      /\.study-actions > \.primary \{[^}]*order: -1;[^}]*flex: 1 1 100%;[^}]*height: 40px;[^}]*border-radius: 12px;[^}]*font-size: 13\.5px;/,
+      /\.study-heading > \.study-actions > \.primary \{[^}]*order: -1;[^}]*flex: 1 1 100%;[^}]*height: 40px;[^}]*border-radius: 12px;[^}]*font-size: 13\.5px;/,
     );
   });
 

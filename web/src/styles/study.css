@@ -521,7 +521,7 @@
   .study-stat b {
     font-size: 20px;
   }
-  .study-actions > .primary {
+  .study-heading > .study-actions > .primary {
     order: -1;
     flex: 1 1 100%;
     justify-content: center;
