@@ -103,10 +103,12 @@ export function clipIdentity(value: string): string {
     const path = url.pathname.replace(/\/+$/, "");
     url.pathname = path || "/";
   }
-  const params = url.searchParams;
-  for (const key of [...params.keys()])
-    if (/^utm_/i.test(key)) params.delete(key);
-  url.search = params.toString();
+  const components = url.search.slice(1).split("&");
+  const kept = components.filter((component) => {
+    const key = new URLSearchParams(component).keys().next().value;
+    return key === undefined || !/^utm_/i.test(key);
+  });
+  if (kept.length !== components.length) url.search = kept.join("&");
   return url.toString();
 }
 export function validateClipAction(value: unknown): ClipActionInput {

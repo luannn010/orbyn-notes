@@ -275,6 +275,15 @@ it("collapses a trailing path slash and utm_* tracking, and nothing else the iss
       "https://Example.TEST/path/?q=1&utm_source=news&utm_medium=email#frag",
     ),
   ).toBe(clipIdentity("https://example.test/path?q=1"));
+  expect(
+    clipIdentity("https://EXAMPLE.test:443/a/?q=%E9&%75TM_source=x#part"),
+  ).toBe(clipIdentity("https://example.test/a?q=%E9"));
+  expect(clipIdentity("https://example.test/a?q=%E9")).not.toBe(
+    clipIdentity("https://example.test/a?q=%F1"),
+  );
+  expect(clipIdentity("https://example.test/a?q=a%20b")).not.toBe(
+    clipIdentity("https://example.test/a?q=a+b"),
+  );
   expect(clipIdentity("https://example.test/a/")).toBe(
     clipIdentity("https://example.test/a"),
   );
@@ -319,6 +328,21 @@ it("refuses a second clip that differs only by a trailing slash, utm_* tracking 
     const distinct = await act(clips, { ...create, url });
     expect(distinct.snapshot.clips.items.at(-1)!.originalUrl).toBe(url);
   }
+});
+it("keeps distinct encoded query bytes when creating clips", async () => {
+  const { clips } = await open();
+  const first = "https://example.test/path?q=%E9&utm_source=news";
+  const second = "https://example.test/path?q=%F1&utm_medium=email";
+  await act(clips, { ...create, url: first });
+  const saved = await act(clips, { ...create, url: second });
+  expect(saved.snapshot.clips.items.map((item) => item.originalUrl)).toEqual([
+    first,
+    second,
+  ]);
+  expect(saved.snapshot.clips.items.map((item) => item.canonicalUrl)).toEqual([
+    first,
+    second,
+  ]);
 });
 it("uses admission time for Undo after slow hashing, never resets it on replay, and refuses stale/expired undo", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
