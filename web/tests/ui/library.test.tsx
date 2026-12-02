@@ -188,7 +188,7 @@ it("explains retained synced copies and blocks permanent erase in the sync test"
     target: { value: "ERASE" },
   });
   expect(
-    within(dialog).getByRole("button", { name: "Erase notes" }),
+    within(dialog).getByRole("button", { name: "Erase this browser" }),
   ).toBeDisabled();
 });
 describe("library mutation recovery", () => {
